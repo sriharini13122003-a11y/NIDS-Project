@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realtime Cyberattack Detection Using AI – NIDS - {{ data.name }}</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@600;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #020408;
+            --card-bg: rgba(15, 23, 42, 0.7);
+            --border-color: rgba(255, 255, 255, 0.1);
+
+            --neon-cyan: #00f2ff;
+            --neon-purple: #9d00ff;
+            --neon-pink: #ff00ea;
+            --neon-emerald: #00ff88;
+            --neon-ruby: #ff3c3c;
+            --neon-amber: #ffbf00;
+            --neon-lime: #ccff00;
+
+            --accent-primary: var(--neon-cyan);
+            --accent-secondary: var(--neon-purple);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: var(--neon-ruby);
+            --success: var(--neon-emerald);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: linear-gradient(rgba(2, 4, 8, 0.85), rgba(2, 4, 8, 0.95)),
+            url('/static/app/images/{{ key }}.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 2rem;
+            position: relative;
+            overflow: auto;
+            padding: 2rem 1rem 4rem 1rem;
+        }
+
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: -1;
+            opacity: 0.4;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* HEADER */
+        header {
+            margin-bottom: 3rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .back-btn {
+            text-decoration: none;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .back-btn:hover {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+        }
+
+        .hero-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            background: linear-gradient(90deg, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .meta-tags {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .tag {
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .tag.type {
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .tag.sev-HIGH {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .tag.sev-CRITICAL {
+            background: rgba(220, 38, 38, 0.2);
+            color: #ff0000;
+            border: 1px solid #ff0000;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.2);
+        }
+
+        .tag.sev-MEDIUM {
+            background: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        /* CLASSIFIED DOSSIER ENHANCEMENTS */
+        .dossier-header {
+            border-left: 5px solid transparent;
+            border-image: linear-gradient(to bottom, var(--neon-ruby), var(--neon-pink)) 1;
+            padding-left: 1.5rem;
+            position: relative;
+        }
+
+        .classified-stamp {
+            position: absolute;
+            top: -20px;
+            right: 0;
+            font-family: 'Orbitron';
+            font-size: 0.7rem;
+            color: var(--neon-ruby);
+            border: 1px solid var(--neon-ruby);
+            padding: 4px 12px;
+            transform: rotate(5deg);
+            opacity: 0.6;
+            letter-spacing: 2px;
+            font-weight: 800;
+            box-shadow: 0 0 10px rgba(255, 60, 60, 0.2);
+        }
+
+        .threat-gauge {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(var(--neon-ruby) 0%, transparent 60%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 0 30px rgba(255, 60, 60, 0.2);
+        }
+
+        .threat-gauge::after {
+            content: "SEVERITY";
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: var(--bg-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron';
+            font-size: 0.6rem;
+            color: var(--neon-ruby);
+            font-weight: 800;
+        }
+
+        /* GRID LAYOUT */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2.5rem;
+        }
+
+        /* LEFT COLUMN (VISUAL) */
+        .visual-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-top: 3px solid transparent;
+            border-image: linear-gradient(90deg, var(--neon-purple), var(--neon-pink)) 1;
+            border-radius: 20px;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .visual-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(0, 242, 255, 0.05) 50%, transparent 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0.3;
+        }
+
+        .visual-card:hover {
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+        }
+
+        .attack-img {
+            width: 100%;
+            height: 350px;
+            object-fit: cover;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .viz-caption {
+            padding: 1.5rem;
+        }
+
+        .viz-caption h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-primary);
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .viz-caption p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* RIGHT COLUMN (CONTENT) */
+        .info-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-top: 2px solid var(--neon-blue);
+            border-radius: 20px;
+            padding: 3rem;
+            backdrop-filter: blur(24px);
+            margin-bottom: 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            transition: 0.4s;
+        }
+
+        .info-card:hover {
+            border-top-color: var(--neon-pink);
+            transform: translateY(-5px);
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-secondary);
+            font-size: 1.25rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            display: block;
+            width: 4px;
+            height: 24px;
+            background: var(--accent-secondary);
+            border-radius: 2px;
+        }
+
+        .text-block {
+            font-size: 1rem;
+            line-height: 1.8;
+            color: var(--text-main);
+            margin-bottom: 1.5rem;
+        }
+
+        .list-block {
+            list-style: none;
+        }
+
+        .list-block li {
+            position: relative;
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+        }
+
+        .list-block li::before {
+            content: '>';
+            position: absolute;
+            left: 0;
+            color: var(--accent-primary);
+            font-weight: bold;
+        }
+
+        .example-box {
+            background: rgba(255, 255, 255, 0.03);
+            border-left: 3px solid var(--warning);
+            padding: 1.5rem;
+            border-radius: 0 8px 8px 0;
+            font-style: italic;
+            color: #cbd5e1;
+        }
+
+        .prevention-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .prev-item {
+            background: rgba(16, 185, 129, 0.05);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        .prev-item strong {
+            display: block;
+            color: var(--success);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .prev-item p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div class="dossier-header">
+                <div class="classified-stamp">TOP SECRET // RTN-CORE</div>
+                <h2
+                    style="font-family: 'Orbitron'; font-size: 0.7rem; color: var(--neon-ruby); letter-spacing: 3px; margin-bottom: 0.5rem;">
+                    SECURITY DOSSIER</h2>
+                <h1 class="hero-title">{{ data.name }}</h1>
+                <div class="meta-tags">
+                    <span class="tag type">VECTOR: {{ data.type }}</span>
+                    <span class="tag sev-{{ data.severity }}">LEVEL: {{ data.severity }}</span>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 2rem;">
+                <div class="threat-gauge"></div>
+                <a href="/" class="back-btn">&larr; ABORT VIEW</a>
+            </div>
+        </header>
+
+        <div class="content-grid">
+            <!-- Left Side -->
+            <aside>
+                <div class="visual-card">
+                    <img src="/static/app/images/{{ key }}.png" alt="Attack Visualization" class="attack-img">
+                    <div class="viz-caption">
+                        <h3>VISUAL SIGNATURE</h3>
+                        <p>AI-generated abstract representation of the {{ data.name }} vector. Note the characteristic
+                            patterns associated with {{ data.type|lower }} mechanics.</p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Side -->
+            <main>
+                <!-- Definition -->
+                <div class="info-card">
+                    <h2 class="section-title">DEFINITION & OVERVIEW</h2>
+                    <p class="text-block" style="font-size: 1.1rem; font-weight: 500;">{{ data.def }}</p>
+                    <p class="text-block">{{ data.desc }}</p>
+                </div>
+
+                <!-- Execution -->
+                <div class="info-card">
+                    <h2 class="section-title" style="color: var(--accent-primary);">HOW IT IS EXECUTED</h2>
+                    <ul class="list-block">
+                        {% for item in data.how %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <!-- Real World -->
+                <div class="info-card">
+                    <h2 class="section-title" style="color: var(--warning);">REAL-WORLD EXAMPLE</h2>
+                    <div class="example-box">
+                        "{{ data.example }}"
+                    </div>
+                </div>
+
+                <!-- Prevention -->
+                <div class="info-card">
+                    <h2 class="section-title" style="color: var(--success);">PREVENTION & MITIGATION</h2>
+                    <div class="prevention-grid">
+                        {% for item in processed_prev %}
+                        <div class="prev-item">
+                            <strong>{{ item.title }}</strong>
+                            <p>{{ item.desc }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,7 @@
+django
+scikit-learn
+pandas
+scapy
+numpy
+redis
+reportlab

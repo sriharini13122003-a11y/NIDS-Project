@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealTimeNIDS - Threat Map</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #020408;
+            --glass-bg: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+
+            /* EXPANDED NEON PALETTE */
+            --neon-cyan: #00f2ff;
+            --neon-purple: #9d00ff;
+            --neon-pink: #ff00ea;
+            --neon-ruby: #ff3c3c;
+            --neon-gold: #ffcc00;
+            --neon-emerald: #00ff88;
+            --neon-amber: #ffbf00;
+            --neon-lime: #ccff00;
+
+            --accent-primary: var(--neon-cyan);
+            --accent-secondary: var(--neon-purple);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(0, 242, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(157, 0, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(255, 0, 234, 0.1) 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            overflow: auto;
+            animation: bg-hue 30s linear infinite;
+        }
+
+        @keyframes bg-hue {
+            0% {
+                filter: hue-rotate(0deg);
+            }
+
+            50% {
+                filter: hue-rotate(15deg);
+            }
+
+            100% {
+                filter: hue-rotate(0deg);
+            }
+        }
+
+        aside {
+            width: var(--sidebar-width);
+            background: rgba(10, 15, 25, 0.6);
+            backdrop-filter: blur(16px);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            z-index: 100;
+        }
+
+        .brand {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 3rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            letter-spacing: 2px;
+        }
+
+        .brand span.nids {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        nav a {
+            text-decoration: none;
+            color: var(--text-muted);
+            padding: 1rem;
+            border-radius: 12px;
+            display: block;
+            transition: 0.3s;
+            margin-bottom: 0.8rem;
+            border: 1px solid transparent;
+            font-size: 0.9rem;
+        }
+
+        nav a:hover,
+        nav a.active {
+            color: #fff;
+            background: rgba(0, 242, 255, 0.1);
+            border-color: var(--glass-border);
+        }
+
+        main {
+            flex: 1;
+            position: relative;
+            height: 100vh;
+        }
+
+        #threat-map {
+            width: 100%;
+            height: 100%;
+            filter: brightness(0.7) contrast(1.2) saturate(0.5) hue-rotate(180deg) invert(1);
+            background: #020408 !important;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .map-stats {
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+            pointer-events: all;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .filter-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--glass-border);
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: 0.3s;
+            font-family: 'Orbitron';
+        }
+
+        .filter-btn.active {
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+            background: rgba(0, 242, 255, 0.1);
+        }
+
+        #search-container {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            pointer-events: all;
+        }
+
+        select,
+        input {
+            background: #000;
+            color: #fff;
+            border: 1px solid var(--glass-border);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Orbitron';
+            font-size: 0.7rem;
+        }
+
+        /* PULSING MARKER ANIMATION */
+        .am-pulsing {
+            width: 12px;
+            height: 12px;
+            background: #ff3c3c;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 15px #ff3c3c;
+            position: relative;
+        }
+
+        .am-pulsing::after {
+            content: "";
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border: 2px solid #ff3c3c;
+            border-radius: 50%;
+            animation: pulse-ring 1.5s infinite;
+            opacity: 0;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(2.5);
+                opacity: 0;
+            }
+        }
+
+        /* LIVE FEED OVERLAY */
+        .live-feed-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            max-height: 400px;
+            background: rgba(10, 15, 25, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            pointer-events: all;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+
+        .feed-header {
+            padding: 12px 15px;
+            background: rgba(255, 60, 60, 0.1);
+            border-bottom: 1px solid var(--glass-border);
+            font-family: 'Orbitron';
+            font-size: 0.75rem;
+            color: var(--neon-ruby);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .feed-content {
+            flex: 1;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.7rem;
+            overflow-y: auto;
+            color: #00ff88;
+        }
+
+        .feed-item {
+            margin-bottom: 8px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            animation: slideInR 0.3s ease;
+        }
+
+        @keyframes slideInR {
+            from {
+                transform: translateX(20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* ATTACK DETAIL PANEL */
+        .detail-panel {
+            position: absolute;
+            top: 20px;
+            right: -350px;
+            width: 320px;
+            bottom: 20px;
+            background: rgba(10, 15, 25, 0.95);
+            backdrop-filter: blur(25px);
+            border: 1px solid transparent;
+            border-image: linear-gradient(to bottom, var(--neon-cyan), var(--neon-purple)) 1;
+            border-radius: 24px;
+            z-index: 2000;
+            padding: 2rem;
+            transition: 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            box-shadow: -20px 0 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 242, 255, 0.1);
+            pointer-events: all;
+        }
+
+        .detail-panel.active {
+            right: 20px;
+        }
+
+        .detail-title {
+            font-family: 'Orbitron';
+            font-size: 1.1rem;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+            border-bottom: 2px solid var(--neon-cyan);
+            padding-bottom: 0.8rem;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .detail-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .detail-value {
+            font-family: 'Courier New';
+            font-size: 0.9rem;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .close-detail {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .close-detail:hover {
+            color: var(--neon-ruby);
+        }
+    </style>
+</head>
+
+<body>
+    <aside>
+        <div class="brand">
+            <span class="nids">REALTIME</span>NIDS
+        </div>
+        <nav style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <a href="/">📊 Dashboard</a>
+            <a href="/map/" class="active">🌍 Threat Map</a>
+
+            <a href="/logout/"
+                style="display: block; text-decoration: none; padding: 1rem; border-top: 1px solid var(--glass-border); color: var(--neon-ruby); font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700; margin-top: 1rem;">🚪
+                LOGOUT / EXIT GATEWAY</a>
+
+            <div class="stat-card"
+                style="background: rgba(0, 242, 255, 0.02); margin-top: 0.5rem; margin-bottom: 0.5rem; padding: 1rem; border-radius: 12px; border: 1px solid var(--glass-border);">
+                <span style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Model
+                    Precision</span>
+                <span id="accuracy-val"
+                    style="display: block; font-size: 1.2rem; font-weight: 800; color: var(--neon-cyan); margin-top: 0.2rem;">99.95%</span>
+                <div
+                    style="height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; margin-top: 0.5rem; overflow: hidden;">
+                    <div id="accuracy-bar" style="height: 100%; background: #00ff88; width: 99.95%;"></div>
+                </div>
+            </div>
+
+            <button onclick="window.location.href='/api/export_pdf/'"
+                style="width: 100%; margin-bottom: 0.75rem; padding: 1rem; border-radius: 12px; background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple)); color: #000; border: none; font-weight: 800; cursor: pointer; font-family: 'Orbitron', sans-serif; font-size: 0.75rem; letter-spacing: 1px; box-shadow: 0 8px 20px rgba(0, 242, 255, 0.3); transition: 0.3s;">🚀
+                FORENSIC REPORT (PDF)</button>
+
+            <button onclick="window.location.href='/api/download_csv/'"
+                style="width: 100%; padding: 0.8rem; border-radius: 8px; background: rgba(15, 23, 42, 0.7); color: var(--text-muted); border: 1px solid var(--glass-border); font-weight: 600; cursor: pointer; font-size: 0.75rem;">CSV
+                Export</button>
+        </nav>
+    </aside>
+
+    <main>
+        <div class="map-overlay">
+            <div class="map-stats">
+                <h2 style="font-family: 'Orbitron'; font-size: 1rem; margin-bottom: 1rem; color: var(--neon-cyan);">
+                    GEOSPATIAL INTEL</h2>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <button onclick="toggleMapView('world')" class="filter-btn active"
+                        id="btn-world">GLOBALVIEW</button>
+                    <button onclick="toggleMapView('india')" class="filter-btn" id="btn-india">INDIA NODE</button>
+                </div>
+
+                <div id="search-container" style="display: none;">
+                    <select id="state-select" onchange="applyGeoFilter()">
+                        <option value="">ALL STATES/UTs</option>
+                        <option value="Andaman and Nicobar Islands">ANDAMAN & NICOBAR</option>
+                        <option value="Andhra Pradesh">ANDHRA PRADESH</option>
+                        <option value="Arunachal Pradesh">ARUNACHAL PRADESH</option>
+                        <option value="Assam">ASSAM</option>
+                        <option value="Bihar">BIHAR</option>
+                        <option value="Chandigarh">CHANDIGARH</option>
+                        <option value="Chhattisgarh">CHHATTISGARH</option>
+                        <option value="Dadra and Nagar Haveli and Daman and Diu">DNH & DD</option>
+                        <option value="Delhi">DELHI</option>
+                        <option value="Goa">GOA</option>
+                        <option value="Gujarat">GUJARAT</option>
+                        <option value="Haryana">HARYANA</option>
+                        <option value="Himachal Pradesh">HIMACHAL PRADESH</option>
+                        <option value="Jammu and Kashmir">JAMMU & KASHMIR</option>
+                        <option value="Jharkhand">JHARKHAND</option>
+                        <option value="Karnataka">KARNATAKA</option>
+                        <option value="Kerala">KERALA</option>
+                        <option value="Ladakh">LADAKH</option>
+                        <option value="Lakshadweep">LAKSHADWEEP</option>
+                        <option value="Madhya Pradesh">MADHYA PRADESH</option>
+                        <option value="Maharashtra">MAHARASHTRA</option>
+                        <option value="Manipur">MANIPUR</option>
+                        <option value="Meghalaya">MEGHALAYA</option>
+                        <option value="Mizoram">MIZORAM</option>
+                        <option value="Nagaland">NAGALAND</option>
+                        <option value="Odisha">ODISHA</option>
+                        <option value="Puducherry">PUDUCHERRY</option>
+                        <option value="Punjab">PUNJAB</option>
+                        <option value="Rajasthan">RAJASTHAN</option>
+                        <option value="Sikkim">SIKKIM</option>
+                        <option value="Tamil Nadu">TAMIL NADU</option>
+                        <option value="Telangana">TELANGANA</option>
+                        <option value="Tripura">TRIPURA</option>
+                        <option value="Uttar Pradesh">UTTAR PRADESH</option>
+                        <option value="Uttarakhand">UTTARAKHAND</option>
+                        <option value="West Bengal">WEST BENGAL</option>
+                    </select>
+                    <input type="text" id="city-input" list="city-list" placeholder="TYPE CITY..."
+                        onkeyup="if(event.key === 'Enter') applyGeoFilter()" oninput="applyGeoFilter()">
+                    <button onclick="applyGeoFilter()" class="filter-btn">SEARCH</button>
+                    <datalist id="city-list">
+                        <option value="Mumbai">
+                        <option value="Delhi">
+                        <option value="Bengaluru">
+                        <option value="Hyderabad">
+                        <option value="Ahmedabad">
+                        <option value="Chennai">
+                        <option value="Kolkata">
+                        <option value="Pune">
+                        <option value="Jaipur">
+                        <option value="Lucknow">
+                        <option value="Kanpur">
+                        <option value="Nagpur">
+                        <option value="Indore">
+                        <option value="Thane">
+                        <option value="Bhopal">
+                        <option value="Visakhapatnam">
+                        <option value="Patna">
+                        <option value="Vadodara">
+                        <option value="Ghaziabad">
+                        <option value="Ludhiana">
+                        <option value="Agra">
+                        <option value="Nashik">
+                        <option value="Faridabad">
+                        <option value="Meerut">
+                        <option value="Rajkot">
+                        <option value="Varanasi">
+                        <option value="Srinagar">
+                        <option value="Aurangabad">
+                        <option value="Dhanbad">
+                        <option value="Amritsar">
+                        <option value="Navi Mumbai">
+                        <option value="Allahabad">
+                        <option value="Ranchi">
+                        <option value="Howrah">
+                        <option value="Jabalpur">
+                        <option value="Gwalior">
+                        <option value="Vijayawada">
+                        <option value="Jodhpur">
+                        <option value="Madurai">
+                        <option value="Raipur">
+                        <option value="Kota">
+                        <option value="Guwahati">
+                        <option value="Chandigarh">
+                        <option value="Solapur">
+                        <option value="Bareilly">
+                        <option value="Mysore">
+                        <option value="Gurgaon">
+                        <option value="Aligarh">
+                        <option value="Jalandhar">
+                        <option value="Bhubaneswar">
+                        <option value="Salem">
+                        <option value="Thiruvananthapuram">
+                        <option value="Noida">
+                        <option value="Jamshedpur">
+                        <option value="Kochi">
+                        <option value="Dehradun">
+                        <option value="Ajmer">
+                        <option value="Jamnagar">
+                        <option value="Ujjain">
+                        <option value="Jhansi">
+                        <option value="Nellore">
+                        <option value="Jammu">
+                        <option value="Mangalore">
+                        <option value="Udaipur">
+                    </datalist>
+                </div>
+            </div>
+        </div>
+
+        <div id="threat-map"></div>
+
+        <div id="detail-panel" class="detail-panel">
+            <span class="close-detail" onclick="closeDetailPanel()">&times;</span>
+            <div class="detail-title">🛡️ ATTACK ANALYSIS</div>
+            <div class="detail-item">
+                <span class="detail-label">Classification</span>
+                <span id="det-label" class="detail-value" style="color: var(--neon-ruby); font-weight: 800;">---</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Source IP Node</span>
+                <span id="det-src" class="detail-value">0.0.0.0</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Target Destination</span>
+                <span class="detail-value">RTN-INTERNAL-GATEWAY</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Geospatial Origin</span>
+                <span id="det-geo" class="detail-value">UNKNOWN</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Detection Timestamp</span>
+                <span id="det-time" class="detail-value">00:00:00.000</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Protocol Vector</span>
+                <span id="det-proto" class="detail-value">TCP/IP</span>
+            </div>
+            <button onclick="window.location.href='/api/export_pdf/'"
+                style="margin-top: auto; background: var(--neon-ruby); color: #000; border: none; padding: 1rem; border-radius: 12px; font-family: 'Orbitron'; font-weight: 800; cursor: pointer; text-transform: uppercase;">Download
+                Full Forensic Log</button>
+        </div>
+
+        <div class="live-feed-panel">
+            <div class="feed-header">
+                <span>⚡ LIVE DETECTIONS</span>
+                <span id="feed-count">0</span>
+            </div>
+            <div id="feed-container" class="feed-content">
+                <div class="feed-item">[SYSTEM] ENGINE READY</div>
+            </div>
+        </div>
+
+        <div style="position: absolute; bottom: 20px; right: 20px; z-index: 1000; display: flex; gap: 10px;">
+            <button onclick="toggleHeatmap()" class="filter-btn" id="btn-heatmap">HEATMAP: OFF</button>
+            <button onclick="toggleAutoPan()" class="filter-btn" id="btn-autopan">AUTOPAN: ON</button>
+        </div>
+    </main>
+
+    <script>
+        const map = L.map('threat-map', { center: [20, 0], zoom: 2, zoomControl: false, attributionControl: false });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri'
+        }).addTo(map);
+
+        const attackMarkers = L.layerGroup().addTo(map);
+        const arcGroup = L.layerGroup().addTo(map);
+        let heatLayer = null;
+        let heatData = [];
+
+        const attackIcon = L.divIcon({
+            className: 'am',
+            html: '<div class="am-pulsing"></div>'
+        });
+
+        // Server location for arcs (Center of monitoring)
+        const serverLoc = [20.5937, 78.9629]; // Default to India Node center for demo
+
+        let currentView = 'world';
+        let allLogsForMap = [];
+        let isHeatmapActive = false;
+        let isAutoPanActive = true;
+
+        function toggleMapView(view) {
+            currentView = view;
+            document.getElementById('btn-world').classList.toggle('active', view === 'world');
+            document.getElementById('btn-india').classList.toggle('active', view === 'india');
+            document.getElementById('search-container').style.display = view === 'india' ? 'flex' : 'none';
+
+            if (view === 'india') {
+                map.setView([20.5937, 78.9629], 5);
+            } else {
+                map.setView([20, 0], 2);
+            }
+            refreshMapMarkers();
+        }
+
+        function applyGeoFilter() {
+            const state = document.getElementById('state-select').value;
+            const city = document.getElementById('city-input').value;
+
+            // Fetch filtered logs from server
+            let url = `/api/logs/?state=${encodeURIComponent(state)}&city=${encodeURIComponent(city)}`;
+
+            fetch(url).then(r => r.json()).then(d => {
+                allLogsForMap = d.logs; // Replace current logs with filtered set
+                refreshMapMarkers();
+            });
+        }
+
+        function refreshMapMarkers() {
+            attackMarkers.clearLayers();
+            const stateFilter = document.getElementById('state-select').value.toLowerCase();
+            const cityFilter = document.getElementById('city-input').value.toLowerCase();
+
+            allLogsForMap.forEach(log => {
+                // Client side double-check (optional but keeps logic clean for view switching)
+                if (currentView === 'india') {
+                    if (!log.country || log.country.toLowerCase() !== 'india') return;
+                }
+                plot(log);
+            });
+        }
+
+        function plot(log) {
+            let lat = log.lat;
+            let lng = log.lng;
+
+            if (!lat || !lng) {
+                const oct = parseInt(log.src.split('.').pop());
+                lat = (oct % 120) - 50;
+                lng = ((oct * 3) % 360) - 180;
+            }
+
+            // ARC LOGIC
+            const start = [lat, lng];
+            const end = serverLoc;
+
+            // Create a curved line (quadratic bezier)
+            const midpoint = [(start[0] + end[0]) / 2 + 5, (start[1] + end[1]) / 2 + 5];
+            const curve = L.polyline([start, midpoint, end], {
+                color: 'var(--neon-ruby)',
+                weight: 1,
+                opacity: 0.4,
+                dashArray: '5, 10',
+                lineJoin: 'round'
+            }).addTo(arcGroup);
+
+            // Animate removal of arc
+            setTimeout(() => arcGroup.removeLayer(curve), 3000);
+
+            const popupContent = `
+                <div style="font-family: 'Orbitron', sans-serif; font-size: 0.75rem; min-width: 150px;">
+                    <strong style="color: #ff3c3c;">${log.label.toUpperCase()}</strong><br/>
+                    <span style="color: #94a3b8;">IP: ${log.src}</span><br/>
+                    <span style="color: #00f2ff;">${log.city || ''}, ${log.country || 'Global'}</span>
+                    <hr style="margin: 8px 0; border: none; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <button onclick='event.stopPropagation(); showDetailPanel(${JSON.stringify(log)})' 
+                        style="width: 100%; background: rgba(0, 242, 255, 0.1); border: 1px solid var(--neon-cyan); color: var(--neon-cyan); padding: 5px; border-radius: 4px; cursor: pointer; font-family: 'Orbitron'; font-size: 0.6rem;">DEEP SCAN</button>
+                </div>
+            `;
+
+            const m = L.marker([lat, lng], { icon: attackIcon }).addTo(attackMarkers)
+                .bindPopup(popupContent);
+
+            m.on('click', () => {
+                showDetailPanel(log);
+            });
+
+            // Add to heatmap
+            heatData.push([lat, lng, 0.5]);
+            if (isHeatmapActive) updateHeatmap();
+
+            if (isAutoPanActive) {
+                map.panTo([lat, lng]);
+            }
+
+            if (attackMarkers.getLayers().length > 50) {
+                attackMarkers.removeLayer(attackMarkers.getLayers()[0]);
+            }
+
+            // Update Feed
+            updateFeed(log);
+        }
+
+        function showDetailPanel(log) {
+            document.getElementById('det-label').textContent = log.label.toUpperCase();
+            document.getElementById('det-src').textContent = log.src;
+            document.getElementById('det-geo').textContent = `${log.city || 'Private'}, ${log.state || ''}, ${log.country || 'Inter-Network'}`;
+            document.getElementById('det-time').textContent = log.timestamp || new Date().toLocaleTimeString();
+            document.getElementById('det-proto').textContent = log.protocol || 'TCP/UDP';
+
+            document.getElementById('detail-panel').classList.add('active');
+
+            // Highlight marker on map
+            map.setView([log.lat || 20, log.lng || 0], currentView === 'india' ? 8 : 5);
+        }
+
+        function closeDetailPanel() {
+            document.getElementById('detail-panel').classList.remove('active');
+        }
+
+        function updateFeed(log) {
+            const container = document.getElementById('feed-container');
+            const item = document.createElement('div');
+            item.className = 'feed-item';
+            item.innerHTML = `<span style="color: var(--neon-ruby); opacity: 0.7;">[${log.timestamp}]</span> ${log.label.toUpperCase()} detected from ${log.src}`;
+            container.insertBefore(item, container.firstChild);
+
+            const countEl = document.getElementById('feed-count');
+            countEl.textContent = parseInt(countEl.textContent) + 1;
+
+            if (container.children.length > 20) container.removeChild(container.lastChild);
+        }
+
+        function toggleHeatmap() {
+            isHeatmapActive = !isHeatmapActive;
+            const btn = document.getElementById('btn-heatmap');
+            btn.classList.toggle('active', isHeatmapActive);
+            btn.textContent = `HEATMAP: ${isHeatmapActive ? 'ON' : 'OFF'}`;
+
+            if (isHeatmapActive) {
+                updateHeatmap();
+            } else if (heatLayer) {
+                map.removeLayer(heatLayer);
+            }
+        }
+
+        function updateHeatmap() {
+            if (heatLayer) map.removeLayer(heatLayer);
+            heatLayer = L.heatLayer(heatData, { radius: 25, blur: 15, maxZoom: 17 }).addTo(map);
+        }
+
+        function toggleAutoPan() {
+            isAutoPanActive = !isAutoPanActive;
+            const btn = document.getElementById('btn-autopan');
+            btn.classList.toggle('active', isAutoPanActive);
+            btn.textContent = `AUTOPAN: ${isAutoPanActive ? 'ON' : 'OFF'}`;
+        }
+
+        // Real-time stream
+        fetch('/api/logs/').then(r => r.json()).then(d => {
+            d.logs.forEach(log => {
+                const isAttack = !log.label.toLowerCase().startsWith('normal');
+                if (isAttack) {
+                    allLogsForMap.push(log);
+                    plot(log);
+                }
+            });
+        });
+
+        const es = new EventSource('/api/events/');
+        es.onmessage = (e) => {
+            try {
+                const log = JSON.parse(e.data);
+                const isAttack = !log.label.toLowerCase().startsWith('normal');
+                if (isAttack) {
+                    allLogsForMap.push(log);
+                    if (allLogsForMap.length > 500) allLogsForMap.shift();
+                    plot(log);
+                }
+            } catch (err) { }
+        };
+    </script>
+</body>
+
+</html>

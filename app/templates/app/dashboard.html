@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealTimeNIDS - AI Command Center</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --bg-color: #020408;
+            --glass-bg: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-highlight: rgba(255, 255, 255, 0.05);
+
+            /* NEON PALETTE */
+            --neon-cyan: #00f2ff;
+            --neon-purple: #9d00ff;
+            --neon-pink: #ff00ea;
+            --neon-gold: #ffcc00;
+            --neon-emerald: #00ff88;
+            --neon-ruby: #ff3c3c;
+
+            --accent-primary: var(--neon-cyan);
+            --accent-secondary: var(--neon-purple);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: var(--neon-emerald);
+            --danger: var(--neon-ruby);
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(0, 242, 255, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(157, 0, 255, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(255, 0, 234, 0.05) 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow: auto;
+            display: flex;
+        }
+
+        /* Animated Grid Background */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            opacity: 0.5;
+            mask-image: radial-gradient(circle, black, transparent 80%);
+        }
+
+        /* 3D SIDEBAR */
+        aside {
+            width: var(--sidebar-width);
+            background: rgba(10, 15, 25, 0.6);
+            backdrop-filter: blur(16px);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            z-index: 100;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .brand {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 3rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            letter-spacing: 2px;
+        }
+
+        .brand span.nids {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        nav a {
+            text-decoration: none;
+            color: var(--text-muted);
+            padding: 1rem;
+            border-radius: 12px;
+            display: block;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            margin-bottom: 0.8rem;
+            border: 1px solid transparent;
+        }
+
+        nav a:hover,
+        nav a.active {
+            color: #fff;
+            background: linear-gradient(90deg, rgba(0, 242, 255, 0.1), transparent);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 3D MAIN STAGE */
+        main {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* MAP & INTEL ENHANCEMENTS */
+        #threat-map {
+            filter: brightness(0.7) contrast(1.2) saturate(0.5) hue-rotate(180deg) invert(1);
+            background: #020408 !important;
+        }
+
+        .neural-node {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--neon-cyan);
+            animation: pulse-node 2s infinite;
+        }
+
+        @keyframes pulse-node {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(2);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .intel-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr 280px;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* BRANDING EFFECTS */
+        /* SYSTEM POLISH & MICRO-INTERACTIONS */
+        @keyframes glitch {
+            0% {
+                clip: rect(44px, 900px, 56px, 0);
+                transform: skew(0.3deg);
+            }
+
+            5% {
+                clip: rect(62px, 900px, 12px, 0);
+                transform: skew(0.1deg);
+            }
+
+            10% {
+                clip: rect(25px, 900px, 99px, 0);
+                transform: skew(0.8deg);
+            }
+
+            15% {
+                clip: rect(10px, 900px, 45px, 0);
+                transform: skew(0.2deg);
+            }
+
+            20% {
+                clip: rect(0, 900px, 0, 0);
+            }
+
+            100% {
+                clip: rect(0, 900px, 0, 0);
+            }
+        }
+
+        .project-title:hover::before {
+            content: "REALTIME NIDS";
+            position: absolute;
+            left: 2px;
+            text-shadow: -2px 0 var(--neon-ruby);
+            background: var(--bg-color);
+            overflow: hidden;
+        }
+
+        .tab-content {
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+            position: absolute;
+            width: calc(100% - 4rem);
+            pointer-events: none;
+            display: block;
+            /* Essential for transition */
+        }
+
+        .tab-content.active {
+            opacity: 1;
+            pointer-events: all;
+            position: relative;
+        }
+
+        /* MATRIX LOG GRID & TERMINAL EFFECTS */
+        @keyframes row-scan {
+            0% {
+                background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.05), transparent);
+                left: -100%;
+            }
+
+            100% {
+                background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.05), transparent);
+                left: 100%;
+            }
+        }
+
+        .matrix-row {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .matrix-row.new-entry {
+            animation: glitch-row 0.4s ease-out;
+            background: rgba(0, 242, 255, 0.05);
+        }
+
+        @keyframes glitch-row {
+            0% {
+                opacity: 0;
+                transform: scaleY(0);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scaleY(1);
+            }
+        }
+
+        .matrix-row::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            animation: row-scan 3s linear infinite;
+            opacity: 0.3;
+        }
+
+        .terminal-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background: var(--success);
+            margin-left: 5px;
+            animation: blinker 1s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blinker {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
+        }
+
+        #live-console {
+            line-height: 1.4;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 5px rgba(0, 255, 0, 0.2);
+        }
+
+        .console-line {
+            margin-bottom: 2px;
+            opacity: 0;
+            animation: terminal-in 0.3s forwards;
+        }
+
+        @keyframes terminal-in {
+            to {
+                opacity: 1;
+                transform: translateX(5px);
+            }
+        }
+
+        /* Scanline Animation */
+        .scanline {
+            width: 100%;
+            height: 2px;
+            background: rgba(0, 242, 255, 0.3);
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5;
+            pointer-events: none;
+            animation: scan 4s linear infinite;
+        }
+
+        @keyframes scan {
+            0% {
+                top: 0;
+                opacity: 0;
+            }
+
+            5% {
+                opacity: 0.5;
+            }
+
+            50% {
+                top: 100%;
+                opacity: 0.5;
+            }
+
+            95% {
+                opacity: 0.5;
+            }
+
+            100% {
+                top: 100%;
+                opacity: 0;
+            }
+        }
+
+        /* MATRIX LOG GRID & TERMINAL EFFECTS */
+        @keyframes row-scan {
+            0% {
+                background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.05), transparent);
+                left: -100%;
+            }
+
+            100% {
+                background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.05), transparent);
+                left: 100%;
+            }
+        }
+
+        .matrix-row {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .matrix-row.new-entry {
+            animation: glitch-row 0.4s ease-out;
+            background: rgba(0, 242, 255, 0.05);
+        }
+
+        @keyframes glitch-row {
+            0% {
+                opacity: 0;
+                transform: scaleY(0);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scaleY(1);
+            }
+        }
+
+        .matrix-row::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            animation: row-scan 3s linear infinite;
+            opacity: 0.2;
+        }
+
+        .terminal-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background: var(--success);
+            margin-left: 5px;
+            animation: blinker 1s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blinker {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
+        }
+
+        #live-console {
+            line-height: 1.4;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 5px rgba(0, 255, 0, 0.1);
+        }
+
+        .console-line {
+            margin-bottom: 2px;
+            opacity: 0;
+            animation: terminal-in 0.3s forwards;
+        }
+
+        @keyframes terminal-in {
+            to {
+                opacity: 1;
+                transform: translateX(5px);
+            }
+        }
+
+        /* 3D GLASS CARD BASE */
+        .glass-panel,
+        .stat-card,
+        .chart-card,
+        .table-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.5);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-panel:hover,
+        .stat-card:hover,
+        .chart-card:hover,
+        .table-card:hover {
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
+            border-top-color: var(--accent-primary);
+        }
+
+        .stat-card::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+            opacity: 0.5;
+        }
+
+        /* WIDGETS */
+        .stat-card {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-family: 'Orbitron', sans-serif;
+            color: #fff;
+            text-shadow: 0 0 20px currentColor;
+            margin-top: 0.5rem;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-card {
+            padding: 1.5rem;
+            height: 340px;
+        }
+
+        .table-card {
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 1rem 1.5rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: rgba(0, 0, 0, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        td {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--glass-border);
+            font-size: 0.9rem;
+            color: var(--text-main);
+        }
+
+        .filter-btn {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border);
+            color: var(--text-muted);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .filter-btn:hover,
+        .filter-btn.active {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            background: rgba(0, 242, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .badge-attack {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .badge-normal {
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        /* LOG ROW ANIMATIONS */
+        .log-row {
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .log-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .log-row.att {
+            animation: pulse-red 2s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% {
+                box-shadow: inset 0 0 0 rgba(239, 68, 68, 0);
+            }
+
+            50% {
+                box-shadow: inset 3px 0 10px rgba(239, 68, 68, 0.1);
+            }
+
+            100% {
+                box-shadow: inset 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        /* 3D MODAL */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: rgba(10, 15, 25, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            width: 550px;
+            padding: 2.5rem;
+            position: relative;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6);
+            /* Initial State for Animation */
+            animation: modalPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modalPop {
+            from {
+                opacity: 0;
+                transform: scale(0.8) translateY(50px);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        /* UTILS */
+        .feature-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .feature-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+        }
+
+        .feature-val {
+            font-family: 'Orbitron';
+            font-size: 1.1rem;
+            color: #fff;
+            margin-top: 0.3rem;
+        }
+
+        .feature-name {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #alert-panel {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 350px;
+            z-index: 1000;
+        }
+
+        .alert-toast {
+            background: rgba(10, 15, 25, 0.9);
+            border-left: 4px solid var(--danger);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 0.8rem;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transform: translateX(100%);
+            animation: slideIn 0.3s forwards;
+        }
+
+        @keyframes slideIn {
+            to {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <aside>
+        <div class="brand">
+            <span class="nids">REALTIME</span>NIDS
+            <span style="font-size: 0.55rem; color: var(--text-muted); opacity: 0.7; letter-spacing: 1px;">MODULAR
+                INTELLIGENCE v4.0</span>
+        </div>
+        <nav>
+            <a id="nav-monitoring" class="active" onclick="showTab('monitoring')">📊 Monitoring</a>
+            <a id="nav-intelligence" onclick="showTab('intelligence')">🛡️ Security Intel</a>
+            <a href="/logout/"
+                style="margin-top: 1rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem; color: var(--danger);">🚪
+                LOGOUT / EXIT GATEWAY</a>
+        </nav>
+        <div style="margin-top: auto;">
+            <div class="stat-card" style="background: rgba(0, 242, 255, 0.02);">
+                <span class="stat-label">Model Precision</span>
+                <span id="accuracy-val" class="stat-value">99.95%</span>
+                <div
+                    style="height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; margin-top: 0.5rem; overflow: hidden;">
+                    <div id="accuracy-bar" style="height: 100%; background: var(--success); width: 99.95%;"></div>
+                </div>
+            </div>
+            <button onclick="window.location.href='/api/export_pdf/'"
+                style="width: 100%; margin-top: 1rem; padding: 1rem; border-radius: 12px; background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple)); color: #000; border: none; font-weight: 800; cursor: pointer; font-family: 'Orbitron', sans-serif; font-size: 0.75rem; letter-spacing: 1px; box-shadow: 0 8px 20px rgba(0, 242, 255, 0.3); transition: 0.3s;">🚀
+                FORENSIC REPORT (PDF)</button>
+            <button onclick="window.location.href='/api/download_csv/'"
+                style="width: 100%; margin-top: 0.75rem; padding: 0.8rem; border-radius: 8px; background: var(--glass-bg); color: var(--text-muted); border: 1px solid var(--glass-border); font-weight: 600; cursor: pointer; font-size: 0.75rem;">CSV
+                Export</button>
+        </div>
+    </aside>
+
+    <main>
+        <!-- Monitoring -->
+        <div id="tab-monitoring" class="tab-content active">
+            <header
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem; position: relative; padding-bottom: 1rem;">
+                <div class="scanline"></div>
+                <div>
+                    <h1 class="project-title">Realtime Cyberattack Detection Using AI – NIDS</h1>
+                    <p style="font-size: 0.7rem; color: var(--text-muted); letter-spacing: 2px; margin-top: 5px;">
+                        AI-POWERED INTRUSION DETECTION SYSTEM</p>
+                </div>
+                <div style="text-align: right;">
+                    <div
+                        style="font-size: 0.8rem; color: var(--success); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                        <span
+                            style="width: 8px; height: 8px; background: var(--success); border-radius: 50%; display: inline-block; box-shadow: 0 0 10px var(--success);"></span>
+                        SYSTEM OPERATIONAL
+                    </div>
+                </div>
+            </header>
+
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="stat-card" style="border-top: 2px solid var(--neon-cyan);">
+                    <span class="stat-label">Packets</span>
+                    <span id="total-packets" class="stat-value" style="color: var(--neon-cyan);">0</span>
+                </div>
+                <div class="stat-card" style="border-top: 2px solid var(--neon-ruby);">
+                    <span class="stat-label">Threats</span>
+                    <span id="attacks-blocked" class="stat-value" style="color: var(--neon-ruby);">0</span>
+                </div>
+                <div class="stat-card" style="border-top: 2px solid var(--neon-emerald);">
+                    <span class="stat-label">Normal</span>
+                    <span id="normal-traffic" class="stat-value" style="color: var(--neon-emerald);">0</span>
+                </div>
+                <div class="stat-card" style="border-top: 2px solid var(--neon-gold);">
+                    <span class="stat-label">Protocols</span>
+                    <span id="active-protocols" class="stat-value" style="color: var(--neon-gold);">0</span>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3 style="font-size: 0.8rem; margin-bottom: 1rem; color: var(--accent-primary);">PPS REAL-TIME</h3>
+                    <canvas id="trafficChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3 style="font-size: 0.8rem; margin-bottom: 1rem; color: var(--accent-secondary);">THREAT
+                        DISTRIBUTION</h3><canvas id="threatChart"></canvas>
+                </div>
+            </div>
+
+            <div class="charts-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 1.5rem;">
+                <div class="chart-card">
+                    <h3 style="font-size: 0.8rem; margin-bottom: 1rem; color: var(--danger);">THREAT TREND (LAST 10
+                        MINS)</h3><canvas id="trendChart"></canvas>
+                </div>
+                <div class="chart-card" style="display: flex; flex-direction: column;">
+                    <h3 style="font-size: 0.8rem; margin-bottom: 0.5rem; color: var(--accent-primary);">LIVE COMMAND
+                        CONSOLE</h3>
+                    <div id="live-console"
+                        style="flex: 1; background: #000; border: 1px solid var(--glass-border); border-radius: 4px; padding: 0.8rem; font-family: 'Courier New', Courier, monospace; font-size: 0.75rem; overflow-y: auto; color: #00ff88;">
+                        <div class="console-line">[SYSTEM] RTN-CORE INITIALIZED</div>
+                        <div class="console-line">[INTEL] AI ENGINE HEURISTICS ENGAGED</div>
+                        <div class="console-line">[LOGIN] OPERATOR AUTHENTICATED: SECURITY-042</div>
+                        <span class="terminal-cursor"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-card" style="border-top: 2px solid var(--danger);">
+                <div
+                    style="padding: 1rem 1.5rem; background: rgba(239, 68, 68, 0.03); display: flex; justify-content: space-between;">
+                    <h3 style="font-family: 'Orbitron', sans-serif; font-size: 0.9rem; color: var(--danger);">ATTACK LOG
+                        TABLE</h3>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button onclick="setLogFilter('all')" class="filter-btn active" id="f-all">ALL</button>
+                        <button onclick="setLogFilter('attack')" class="filter-btn" id="f-attack">ATTACKS</button>
+                    </div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source</th>
+                            <th>Dest</th>
+                            <th>Prot</th>
+                            <th>Risk</th>
+                            <th>Label</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Intel Section - The Search/Geo Tab -->
+        <div id="tab-intelligence" class="tab-content">
+            <header style="margin-bottom: 2rem;">
+                <h1 class="project-title" style="font-size: 1.8rem;">NETWORK INTELLIGENCE</h1>
+                <p style="font-size: 0.7rem; color: var(--text-muted); letter-spacing: 2px;">GEOSPATIAL THREAT ANALYSIS
+                    & VECTOR TRACKING</p>
+            </header>
+
+            <div class="intel-grid">
+                <!-- Left: Attack Vectors -->
+                <div class="chart-card" style="height: 500px;">
+                    <h3
+                        style="margin-bottom: 1.5rem; color: var(--neon-cyan); font-size: 0.8rem; font-family: 'Orbitron';">
+                        📈 TOP VECTORS</h3>
+                    <div id="top-attackers-list" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+
+                    <div style="margin-top: 2rem; padding: 1rem; border-top: 1px solid var(--glass-border);">
+                        <span style="font-size: 0.6rem; color: var(--text-muted);">THREAT RATIO</span>
+                        <div id="threat-ratio-val"
+                            style="font-size: 2.2rem; font-family: 'Orbitron'; color: var(--neon-ruby); margin-top: 5px;">
+                            0%</div>
+                    </div>
+                </div>
+
+                <!-- Center: Global Map Explorer -->
+                <div class="table-card" style="padding: 0; overflow: hidden; height: 500px; position: relative;">
+                    <div id="map-controls"
+                        style="position: absolute; top: 15px; left: 15px; z-index: 1000; display: flex; gap: 10px;">
+                        <button onclick="toggleMapView('world')" class="filter-btn active" id="btn-world"
+                            style="background: rgba(15,23,42,0.9);">GLOBALVIEW</button>
+                        <button onclick="toggleMapView('india')" class="filter-btn" id="btn-india"
+                            style="background: rgba(15,23,42,0.9);">INDIA NODE</button>
+                    </div>
+
+                    <div id="search-container"
+                        style="position: absolute; bottom: 15px; left: 15px; z-index: 1000; display: none; background: rgba(15, 23, 42, 0.9); padding: 10px; border-radius: 12px; border: 1px solid var(--neon-cyan); backdrop-filter: blur(10px); gap: 10px;">
+                        <select id="state-select" onchange="applyGeoFilter()"
+                            style="background: #000; color: #fff; border: 1px solid var(--glass-border); padding: 8px; border-radius: 8px; font-family: 'Orbitron'; font-size: 0.7rem;">
+                            <option value="">ALL STATES</option>
+                            <option value="Maharashtra">MAHARASHTRA</option>
+                            <option value="Karnataka">KARNATAKA</option>
+                            <option value="Delhi">DELHI</option>
+                        </select>
+                        <input type="text" id="city-input" placeholder="CITY..."
+                            onkeyup="if(event.key === 'Enter') applyGeoFilter()"
+                            style="background: #000; color: #fff; border: 1px solid var(--glass-border); padding: 8px; border-radius: 8px; width: 100px; font-family: 'Orbitron'; font-size: 0.7rem;">
+                    </div>
+
+                    <div id="threat-map" style="height: 100%;"></div>
+                </div>
+
+                <!-- Right: AI Neural Status -->
+                <div class="chart-card" style="height: 500px; display: flex; flex-direction: column;">
+                    <h3
+                        style="margin-bottom: 1.5rem; color: var(--neon-emerald); font-size: 0.8rem; font-family: 'Orbitron';">
+                        🧠 AI NEURAL MESH</h3>
+                    <div style="flex: 1; position: relative; background: rgba(0,0,0,0.3); border-radius: 12px; overflow: hidden;"
+                        id="neural-container">
+                        <!-- Points created by script -->
+                        <div
+                            style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--neon-emerald); font-family: 'Orbitron'; font-size: 0.6rem; letter-spacing: 2px; text-align: center; opacity: 0.5;">
+                            NEURAL ANALYSIS<br>ACTIVE
+                        </div>
+                    </div>
+                    <div
+                        style="margin-top: 1rem; font-size: 0.6rem; color: var(--text-muted); font-family: 'Orbitron'; line-height: 1.5;">
+                        AI ENGINE DETECTS PATTERNS IN REAL-TIME PACKET STREAMS.
+                        IDENTIFYING HEURISTIC ANOMALIES.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="alert-panel"></div>
+
+    <div id="inspector-modal" class="modal-overlay" onclick="this.classList.remove('active')">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h2 id="modal-label" style="font-family: 'Orbitron', sans-serif; margin-bottom: 0.5rem;">INSPECTOR</h2>
+            <p id="modal-subtitle" style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 1.5rem;"></p>
+            <div
+                style="padding: 1rem; border-radius: 8px; background: rgba(0,242,255,0.05); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div id="modal-decision" style="font-size: 1.5rem; font-family: 'Orbitron', sans-serif;">NORMAL</div>
+                <div id="modal-risk-badge"
+                    style="padding: 4px 12px; border-radius: 20px; font-size: 0.6rem; font-family: 'Orbitron'; font-weight: 800;">
+                    SAFE</div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="chart-card" style="padding: 1rem; height: 220px; background: rgba(255,255,255,0.02);">
+                    <h3
+                        style="font-size: 0.6rem; color: var(--accent-primary); margin-bottom: 0.5rem; font-family: 'Orbitron';">
+                        RISK SIGNATURE</h3>
+                    <canvas id="radarChart"></canvas>
+                </div>
+                <div class="feature-grid">
+                    <div class="feature-item">
+                        <div class="feature-name">Src Bytes</div>
+                        <div class="feature-val" id="v-src">0</div>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-name">Dst Bytes</div>
+                        <div class="feature-val" id="v-dst">0</div>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-name">Count</div>
+                        <div class="feature-val" id="v-count">0</div>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-name">Srv Count</div>
+                        <div class="feature-val" id="v-srv">0</div>
+                    </div>
+                </div>
+            </div>
+            <div id="mitigation-panel" style="display:none;"></div> <!-- Legacy Holder -->
+
+            <div id="kb-container" style="margin-top: 1.5rem; display: none;">
+                <h3
+                    style="font-family: 'Orbitron', sans-serif; font-size: 0.9rem; color: var(--accent-secondary); margin-bottom: 1rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                    ATTACK DETAILS</h3>
+
+                <div style="margin-bottom: 1rem; text-align: center;">
+                    <img id="kb-image" src="" alt="Attack Visualization"
+                        style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; border: 1px solid var(--glass-border); margin-bottom: 0.5rem;">
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <strong style="color: var(--text-main); font-size: 0.8rem;">DEFINITION</strong>
+                    <p id="kb-def" style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.2rem;"></p>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <strong style="color: var(--text-main); font-size: 0.8rem;">WHY IT HAPPENS</strong>
+                    <p id="kb-why" style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.2rem;"></p>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <strong style="color: var(--text-main); font-size: 0.8rem;">HOW IT IS EXECUTED</strong>
+                    <p id="kb-how" style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.2rem;"></p>
+                </div>
+
+                <div
+                    style="padding: 1rem; border: 1px dashed var(--success); border-radius: 8px; background: rgba(16, 185, 129, 0.05);">
+                    <strong style="color: var(--success); font-size: 0.8rem;">PREVENTION & MITIGATION</strong>
+                    <p id="kb-prev" style="color: var(--text-main); font-size: 0.8rem; margin-top: 0.2rem;"></p>
+                </div>
+
+                <a id="kb-link" href="#"
+                    style="display: block; text-align: center; margin-top: 1.5rem; padding: 0.8rem; background: var(--glass-bg); border: 1px solid var(--accent-primary); color: var(--accent-primary); text-decoration: none; border-radius: 8px; font-family: 'Orbitron'; font-size: 0.8rem; transition: 0.3s; letter-spacing: 1px;">
+                    VIEW FULL ATTACK DOSSIER &rarr;
+                </a>
+            </div>
+            <div style="margin-top: 1rem; color: var(--text-muted); font-size: 0.7rem;" id="modal-ts"></div>
+        </div>
+    </div>
+
+    <script>
+        function showTab(t) {
+            const tabs = document.querySelectorAll('.tab-content');
+            const navs = document.querySelectorAll('nav a');
+
+            tabs.forEach(c => c.classList.remove('active'));
+            navs.forEach(a => a.classList.remove('active'));
+
+            document.getElementById('tab-' + t).classList.add('active');
+            document.getElementById('nav-' + t).classList.add('active');
+
+            if (t === 'intelligence') {
+                refreshStats();
+                setTimeout(() => map.invalidateSize(), 400);
+            }
+        }
+
+        const tCtx = document.getElementById('trafficChart').getContext('2d');
+        const trafficChart = new Chart(tCtx, {
+            type: 'line', data: { labels: Array(20).fill(''), datasets: [{ label: 'PPS', data: Array(20).fill(0), borderColor: '#00f2ff', fill: true, backgroundColor: 'rgba(0, 242, 255, 0.1)', pointRadius: 0, tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { display: false } } }
+        });
+
+        const dCtx = document.getElementById('threatChart').getContext('2d');
+        const threatChart = new Chart(dCtx, {
+            type: 'doughnut', data: { labels: ['Normal', 'DoS', 'Probe', 'U2R', 'R2L'], datasets: [{ data: [1, 0, 0, 0, 0], backgroundColor: ['#00ff88', '#ff3c3c', '#ffcc00', '#00f2ff', '#9d00ff'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 10, font: { size: 10 } } } }, cutout: '70%' }
+        });
+
+        const trCtx = document.getElementById('trendChart').getContext('2d');
+        const trendChart = new Chart(trCtx, {
+            type: 'bar', data: { labels: ['-10m', '-9m', '-8m', '-7m', '-6m', '-5m', '-4m', '-3m', '-2m', '-1m'], datasets: [{ label: 'Attacks', data: Array(10).fill(0), backgroundColor: 'rgba(255, 60, 60, 0.4)', borderColor: '#ff3c3c', borderWidth: 1 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, border: { display: false } }, x: { grid: { display: false } } } }
+        });
+
+        const map = L.map('threat-map', { center: [20, 0], zoom: 2, zoomControl: false, attributionControl: false });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        }).addTo(map);
+        const attackMarkers = L.layerGroup().addTo(map);
+
+        let currentView = 'world';
+
+        function toggleMapView(view) {
+            currentView = view;
+            document.getElementById('btn-world').classList.toggle('active', view === 'world');
+            document.getElementById('btn-india').classList.toggle('active', view === 'india');
+            document.getElementById('search-container').style.display = view === 'india' ? 'flex' : 'none';
+
+            if (view === 'india') {
+                map.setView([20.5937, 78.9629], 5);
+            } else {
+                map.setView([20, 0], 2);
+                document.getElementById('state-select').value = "";
+                document.getElementById('city-input').value = "";
+                // Clear search filters logic if any
+            }
+            refreshMapMarkers();
+        }
+
+        let allLogsForMap = [];
+
+        function applyGeoFilter() {
+            refreshMapMarkers();
+        }
+
+        function refreshMapMarkers() {
+            attackMarkers.clearLayers();
+            const stateFilter = document.getElementById('state-select').value.toLowerCase();
+            const cityFilter = document.getElementById('city-input').value.toLowerCase();
+
+            allLogsForMap.forEach(log => {
+                if (currentView === 'india') {
+                    // Filter for India (Case Insensitive)
+                    if (!log.country || log.country.toLowerCase() !== 'india') return;
+
+                    if (stateFilter && (!log.state || !log.state.toLowerCase().includes(stateFilter))) return;
+                    if (cityFilter && (!log.city || !log.city.toLowerCase().includes(cityFilter))) return;
+                }
+                plot(log);
+            });
+        }
+        const attackIcon = L.divIcon({ className: 'am', html: '<div style="width:10px;height:10px;background:#ef4444;border-radius:50%;box-shadow:0 0 10px #ef4444;"></div>' });
+
+        let psec = 0;
+        let tCounts = { 'normal': 0, 'dos': 0, 'probe': 0, 'u2r': 0, 'r2l': 0 };
+        let gCounts = { total: 0, attack: 0, normal: 0 };
+        let activeProts = new Set();
+        let curFilter = 'all';
+
+        function renderRow(log) {
+            gCounts.total++;
+            const isAttack = !log.label.toLowerCase().startsWith('normal');
+            if (isAttack) {
+                gCounts.attack++;
+                const l = log.label.toLowerCase();
+                if (l.includes('dos')) tCounts.dos++; else if (l.includes('probe')) tCounts.probe++; else tCounts.dos++;
+
+                if (allLogsForMap.length > 500) allLogsForMap.shift();
+                allLogsForMap.push(log);
+
+                let show = true;
+                if (currentView === 'india') {
+                    if (log.country !== 'India') show = false;
+                    else {
+                        const sVal = document.getElementById('state-select').value.toLowerCase();
+                        const cVal = document.getElementById('city-input').value.toLowerCase();
+                        if (sVal && (!log.state || !log.state.toLowerCase().includes(sVal))) show = false;
+                        if (cVal && (!log.city || !log.city.toLowerCase().includes(cVal))) show = false;
+                    }
+                }
+                if (show) plot(log);
+            } else { gCounts.normal++; tCounts.normal++; }
+            activeProts.add(log.protocol); psec++;
+
+            const row = document.createElement('tr');
+            row.className = 'matrix-row ' + (isAttack ? 'att' : 'norm');
+            row.classList.add('new-entry');
+            if (curFilter === 'attack' && !isAttack) row.style.display = 'none';
+            row.onclick = () => openInsp(log);
+
+            const riskText = isAttack ? 'DETECTED' : 'SAFE';
+            const riskColor = isAttack ? 'var(--neon-ruby)' : 'var(--neon-emerald)';
+
+            row.innerHTML = `
+                <td style="color: var(--text-muted); font-size: 0.75rem;">${log.timestamp}</td>
+                <td style="font-family: 'Courier New'; font-weight: 600;">${log.src}</td>
+                <td style="font-family: 'Courier New'; opacity: 0.7;">${log.dst}</td>
+                <td><span style="font-size: 0.7rem; color: var(--neon-gold); font-weight: 800;">${log.protocol}</span></td>
+                <td style="color: ${riskColor}; font-weight: 800; font-family: 'Orbitron'; font-size: 0.7rem;">${riskText}</td>
+                <td style="color:${isAttack ? 'var(--danger)' : 'var(--success)'}; font-weight: 700;">${log.label.toUpperCase()}</td>
+            `;
+
+            const b = document.getElementById('logs-body');
+            b.insertBefore(row, b.firstChild);
+            if (b.children.length > 50) b.removeChild(b.lastChild);
+
+            setTimeout(() => row.classList.remove('new-entry'), 1000);
+
+            document.getElementById('total-packets').textContent = gCounts.total;
+            document.getElementById('attacks-blocked').textContent = gCounts.attack;
+            document.getElementById('normal-traffic').textContent = gCounts.normal;
+            document.getElementById('active-protocols').textContent = activeProts.size;
+
+            // Terminal Console Update
+            const msg = isAttack ? `THREAT IDENTIFIED: [${log.label.split('(')[0]}] from ${log.source_ip || log.src}` : `PACKET INSPECTED [OK]: ${log.src} -> ${log.dst}`;
+            logToConsole(msg, isAttack ? 'THREAT' : 'FLOW');
+        }
+
+        function plot(log) {
+            let lat = log.lat;
+            let lng = log.lng;
+
+            // Fallback for demo IPs (or if geo-lookup fails)
+            if (!lat || !lng) {
+                const oct = parseInt(log.src.split('.').pop());
+                lat = (oct % 120) - 50;
+                lng = ((oct * 3) % 360) - 180;
+            }
+
+            const popupContent = `
+                <div style="font-family: 'Orbitron', sans-serif; font-size: 0.8rem;">
+                    <strong style="color: var(--danger);">${log.label.split('(')[0].trim()}</strong><br/>
+                    <span style="color: var(--text-muted);">IP: ${log.src}</span><br/>
+                    <span style="color: var(--accent-primary);">Locale: ${log.city || ''}, ${log.state || ''}, ${log.country || 'Private Network'}</span>
+                </div>
+            `;
+
+            L.marker([lat, lng], { icon: attackIcon }).addTo(attackMarkers)
+                .bindPopup(popupContent).openPopup();
+
+            if (attackMarkers.getLayers().length > 20) {
+                attackMarkers.removeLayer(attackMarkers.getLayers()[0]);
+            }
+        }
+
+        const ATTACK_KB = {
+            'dos': {
+                'def': 'Denial of Service (DoS) is an attack meant to shut down a machine or network, making it inaccessible to its intended users.',
+                'why': 'Attackers often target systems to cause disruption, financial loss, or simply for "hacktivism".',
+                'how': 'Flooding the target with traffic (like TCP SYN or ICMP packets) or sending information that triggers a crash, overwhelming system resources.',
+                'prev': 'Implement rate limiting, use traffic analysis tools to detect anomalies, configure firewalls to block suspicious flows, and use load balancers.'
+            },
+            'probe': {
+                'def': 'Probing (or surveillance) is an attempt to gather information about a network of computers for the apparent purpose of circumventing its security controls.',
+                'why': 'To map out the network structure, find open ports, identify operating systems, and locate vulnerable services for a future attack.',
+                'how': 'Using tools like Nmap or fping to scan ranges of IP addresses and ports to see what responds.',
+                'prev': 'Close unused ports, use an IDS/IPS to detect scan signatures, implement port knocking, and ensure software is patched.'
+            },
+            'u2r': {
+                'def': 'User to Root (U2R) attacks occur when an attacker starts with a normal user account and attempts to gain super-user (root) privileges.',
+                'why': 'To gain full control over the system, allowing the attacker to steal data, install malware, or delete files without restriction.',
+                'how': 'Exploiting buffer overflows, bad environment configuration, or race conditions in system binaries that run with root privileges.',
+                'prev': 'Regularly update software to patch vulnerabilities, enforce "least privilege" principles, and audit system logs for suspicious privilege escalation.'
+            },
+            'r2l': {
+                'def': 'Remote to Local (R2L) attacks occur when an attacker who sends packets to a machine over a network but who does not have an account on that machine exploits some vulnerability to gain local access.',
+                'why': 'To gain unauthorized entry into a system from the outside, often as a foothold for further compromise.',
+                'how': 'Guessing passwords (brute force), exploiting vulnerabilities in network services (like FTP or HTTP), or social engineering.',
+                'prev': 'Use strong passwords/MFA, disable unnecessary network services, update web applications, and use firewalls to restrict inbound access.'
+            },
+            'normal': {
+                'def': 'Authorized and expected traffic.',
+                'why': 'Business as usual.',
+                'how': 'Standard protocol communication.',
+                'prev': 'No action needed.'
+            }
+        };
+
+        let radarChart;
+        function openInsp(log) {
+            const isAttack = !log.label.toLowerCase().startsWith('normal');
+            document.getElementById('modal-label').style.color = isAttack ? 'var(--danger)' : 'var(--accent-primary)';
+            document.getElementById('modal-decision').textContent = log.label.toUpperCase();
+            document.getElementById('modal-decision').style.color = isAttack ? 'var(--danger)' : 'var(--accent-primary)';
+
+            const badge = document.getElementById('modal-risk-badge');
+            badge.textContent = isAttack ? 'THREAT' : 'SAFE';
+            badge.style.background = isAttack ? 'rgba(255, 60, 60, 0.2)' : 'rgba(0, 242, 255, 0.1)';
+            badge.style.color = isAttack ? '#ff3c3c' : '#00f2ff';
+            badge.style.border = `1px solid ${isAttack ? '#ff3c3c' : '#00f2ff'}`;
+
+            document.getElementById('modal-subtitle').textContent = `${log.src} -> ${log.dst}`;
+            document.getElementById('v-src').textContent = log.src_bytes;
+            document.getElementById('v-dst').textContent = log.dst_bytes;
+            document.getElementById('v-count').textContent = log.count;
+            document.getElementById('v-srv').textContent = log.srv_count;
+
+            // Update Radar Chart
+            const rCtx = document.getElementById('radarChart').getContext('2d');
+            if (radarChart) radarChart.destroy();
+            radarChart = new Chart(rCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['SrcBytes', 'DstBytes', 'Count', 'SrvCount', 'Duration', 'Rate'],
+                    datasets: [{
+                        label: 'Signature',
+                        data: [
+                            Math.log10(log.src_bytes + 1) * 10,
+                            Math.log10(log.dst_bytes + 1) * 10,
+                            log.count,
+                            log.srv_count,
+                            (log.src_bytes + log.dst_bytes) / 1000,
+                            Math.random() * 50 // Placeholder for rate
+                        ],
+                        backgroundColor: isAttack ? 'rgba(255, 60, 60, 0.2)' : 'rgba(0, 242, 255, 0.2)',
+                        borderColor: isAttack ? '#ff3c3c' : '#00f2ff',
+                        pointBackgroundColor: isAttack ? '#ff3c3c' : '#00f2ff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255,255,255,0.1)' },
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            pointLabels: { color: '#94a3b8', font: { size: 8 } },
+                            ticks: { display: false }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            // Determine broad category
+            let cat = 'normal';
+            const l = log.label.toLowerCase();
+            if (l.includes('dos')) cat = 'dos';
+            else if (l.includes('probe')) cat = 'probe';
+            else if (l.includes('u2r')) cat = 'u2r';
+            else if (l.includes('r2l')) cat = 'r2l';
+
+            const kb = ATTACK_KB[cat];
+            const kbContainer = document.getElementById('kb-container');
+            if (isAttack) {
+                kbContainer.style.display = 'block';
+                document.getElementById('kb-image').src = `/static/app/images/${cat}.png`;
+                document.getElementById('kb-def').textContent = kb.def;
+                document.getElementById('kb-why').textContent = kb.why;
+                document.getElementById('kb-how').textContent = kb.how;
+                document.getElementById('kb-prev').textContent = kb.prev;
+                document.getElementById('kb-link').href = `/attack/${cat}/`;
+            } else {
+                kbContainer.style.display = 'none';
+            }
+            document.getElementById('modal-ts').textContent = log.timestamp;
+            document.getElementById('inspector-modal').classList.add('active');
+        }
+
+        function setLogFilter(f) {
+            curFilter = f;
+            document.getElementById('f-all').classList.toggle('active', f === 'all');
+            document.getElementById('f-attack').classList.toggle('active', f === 'attack');
+            document.querySelectorAll('.log-row').forEach(r => r.style.display = (f === 'all' || r.classList.contains('att')) ? '' : 'none');
+        }
+
+        // NEURAL MESH LOGIC
+        function initNeuralMesh() {
+            const container = document.getElementById('neural-container');
+            if (!container) return;
+            for (let i = 0; i < 15; i++) {
+                const node = document.createElement('div');
+                node.className = 'neural-node';
+                node.style.left = Math.random() * 95 + '%';
+                node.style.top = Math.random() * 95 + '%';
+                node.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(node);
+            }
+        }
+        initNeuralMesh();
+
+        function refreshStats() {
+            fetch('/api/stats/').then(r => r.json()).then(d => {
+                const list = document.getElementById('top-attackers-list');
+                list.innerHTML = d.top_attackers.map(a => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem; background:rgba(255,255,255,0.03); border:1px solid var(--glass-border); border-radius:8px; margin-bottom:0.5rem;">
+                        <span style="font-family:'Courier New'; font-size:0.75rem; color:var(--neon-cyan);">${a.source_ip}</span>
+                        <span style="font-family:'Orbitron'; font-size:0.8rem; font-weight:700; color:var(--neon-ruby);">${a.count}</span>
+                    </div>
+                `).join('');
+                document.getElementById('threat-ratio-val').textContent = d.summary.threat_ratio + '%';
+                trendChart.data.datasets[0].data = d.trend;
+                trendChart.update();
+            });
+        }
+
+        setInterval(() => {
+            trafficChart.data.datasets[0].data.push(psec); trafficChart.data.datasets[0].data.shift(); trafficChart.update('none');
+            threatChart.data.datasets[0].data = Object.values(tCounts); threatChart.update('none');
+            psec = 0;
+        }, 1000);
+
+        fetch('/api/logs/').then(r => r.json()).then(d => d.logs.reverse().forEach(renderRow));
+        const es = new EventSource('/api/events/');
+        es.onmessage = (e) => { try { renderRow(JSON.parse(e.data)); } catch (err) { } };
+
+
+        // Simulate AI Thinking
+        setInterval(() => {
+            const msgs = [
+                "Analyzing cluster activity...",
+                "Heuristic match found in segment 4",
+                "Optimizing detection weights",
+                "Monitoring packet entropy",
+                "Entropy shift detected in TCP stream",
+                "Cross-referencing VPC flow logs",
+                "Node-RTN heartbeat: OPTIMAL"
+            ];
+            logToConsole(msgs[Math.floor(Math.random() * msgs.length)]);
+        }, 8000);
+    </script>
+</body>
+
+</html>

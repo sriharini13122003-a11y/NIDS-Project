@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealTimeNIDS - Secure Gateway</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Outfit:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #020408;
+            --neon-blue: #00f2ff;
+            --neon-purple: #9d00ff;
+            --neon-pink: #ff00ea;
+            --glass-bg: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: -1;
+            mask-image: radial-gradient(circle, black, transparent 70%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(0, 242, 255, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(157, 0, 255, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(255, 0, 234, 0.05) 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: auto;
+        }
+
+        .container {
+            display: flex;
+            gap: 4rem;
+            align-items: center;
+            max-width: 1200px;
+            width: 90%;
+        }
+
+        /* LEFT SIDE - TEXT & TILES */
+        .intro-section {
+            flex: 1;
+            z-index: 10;
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 3.5rem;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(to right, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin-bottom: 3rem;
+            max-width: 450px;
+            line-height: 1.6;
+        }
+
+        .tiles-grid {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .tile {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            border-radius: 16px;
+            width: 140px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease, box-shadow 0.3s ease;
+            cursor: default;
+        }
+
+        .tile:hover {
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tile-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.8rem;
+            display: block;
+        }
+
+        .tile h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+            color: #fff;
+        }
+
+        .tile p {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        /* RIGHT SIDE - LOGIN CARD */
+        .login-wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        /* EXTREME POLISH & HUD EFFECTS */
+        @keyframes scan {
+            0% {
+                top: 0%;
+                opacity: 0;
+            }
+
+            50% {
+                opacity: 1;
+            }
+
+            100% {
+                top: 95%;
+                opacity: 0;
+            }
+        }
+
+        .hud-scanner {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(90deg, transparent, var(--neon-blue), transparent);
+            box-shadow: 0 0 20px var(--neon-blue);
+            z-index: 5;
+            animation: scan 4s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes glitch {
+            0% {
+                clip: rect(44px, 900px, 56px, 0);
+                transform: skew(0.3deg);
+            }
+
+            5% {
+                clip: rect(62px, 900px, 12px, 0);
+                transform: skew(0.1deg);
+            }
+
+            10% {
+                clip: rect(25px, 900px, 99px, 0);
+                transform: skew(0.8deg);
+            }
+
+            15% {
+                clip: rect(10px, 900px, 45px, 0);
+                transform: skew(0.2deg);
+            }
+
+            20% {
+                clip: rect(0, 900px, 0, 0);
+            }
+
+            100% {
+                clip: rect(0, 900px, 0, 0);
+            }
+        }
+
+        .glitch-title:hover::before {
+            content: "RealTimeNIDS";
+            position: absolute;
+            left: 2px;
+            text-shadow: -2px 0 var(--neon-pink);
+            background: var(--bg-dark);
+            overflow: hidden;
+            animation: glitch 2s infinite linear alternate-reverse;
+            padding-right: 20px;
+        }
+
+        /* CARD REFINEMENT */
+        .tilt-card {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 2px solid var(--neon-blue);
+            padding: 3.5rem;
+            border-radius: 32px;
+            width: 440px;
+            position: relative;
+            overflow: hidden;
+            box-shadow:
+                0 40px 100px -20px rgba(0, 0, 0, 0.8),
+                0 0 40px rgba(0, 242, 255, 0.05);
+            transition: all 0.2s cubic-bezier(0.03, 0.98, 0.52, 0.99);
+        }
+
+        .tilt-card::after {
+            content: "SECURE NODE ID: RTN-049";
+            position: absolute;
+            bottom: 12px;
+            right: 20px;
+            font-size: 0.55rem;
+            font-family: 'Courier New';
+            color: var(--neon-blue);
+            opacity: 0.4;
+            letter-spacing: 1px;
+        }
+
+
+        .form-header {
+            margin-bottom: 2.5rem;
+            text-align: center;
+        }
+
+        .form-header h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .input-group input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            padding: 1rem;
+            border-radius: 12px;
+            color: white;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        button.submit-btn {
+            width: 100%;
+            padding: 1.2rem;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+            color: #000;
+            border: none;
+            border-radius: 14px;
+            font-weight: 800;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.4s;
+            margin-top: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 242, 255, 0.2);
+        }
+
+        button.submit-btn:hover {
+            box-shadow: 0 15px 40px rgba(0, 242, 255, 0.4);
+            filter: brightness(1.1);
+        }
+
+        .error-msg {
+            background: rgba(239, 68, 68, 0.1);
+            color: #fca5a5;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            text-align: center;
+        }
+
+        /* Decorative Elements */
+        .floater {
+            position: absolute;
+            background: var(--accent-blue);
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+            z-index: -1;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Background Glows -->
+    <div class="floater" style="width: 300px; height: 300px; top: -50px; left: -50px; background: purple;"></div>
+    <div class="floater" style="width: 400px; height: 400px; bottom: -100px; right: -100px; background: blue;"></div>
+
+    <div class="container">
+
+        <!-- Intro & Features -->
+        <div class="intro-section">
+            <h1 style="font-family: 'Outfit', sans-serif; font-weight: 800; letter-spacing: -1px;" class="glitch-title">
+                <span style="color: var(--neon-blue); text-shadow: 0 0 20px var(--neon-blue);">RealTime</span>NIDS<br>
+                <span
+                    style="font-size: 2.2rem; background: linear-gradient(90deg, #fff, #94a3b8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">Security
+                    Command</span>
+            </h1>
+            <p class="subtitle">
+                The most advanced AI-driven Network Intrusion Detection System, providing real-time intelligence and
+                automated threat neutralization.
+            </p>
+
+            <div class="tiles-grid">
+                <div class="tile">
+                    <span class="tile-icon">🧠</span>
+                    <h3>AI Powered</h3>
+                    <p>Random Forest Model</p>
+                </div>
+                <div class="tile">
+                    <span class="tile-icon">⚡</span>
+                    <h3>Real-Time</h3>
+                    <p>Microsecond Analysis</p>
+                </div>
+                <div class="tile">
+                    <span class="tile-icon">🛡️</span>
+                    <h3>Forensics</h3>
+                    <p>Deep Packet Intel</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3D Logic Card -->
+        <div class="login-wrapper">
+            <div class="tilt-card" id="tiltCard">
+                <div class="hud-scanner"></div>
+                <div class="card-content">
+                    <div class="form-header">
+                        <h2>Secure Gateway</h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Please identify yourself</p>
+                    </div>
+
+                    {% if error %}
+                    <div class="error-msg">{{ error }}</div>
+                    {% endif %}
+
+                    <form method="POST">
+                        {% csrf_token %}
+                        <div class="input-group">
+                            <label>OPERATOR ID</label>
+                            <input type="text" name="username" placeholder="admin" required>
+                        </div>
+                        <div class="input-group">
+                            <label>ACCESS KEY</label>
+                            <input type="password" name="password" placeholder="••••••••" required>
+                        </div>
+                        <button type="submit" class="submit-btn">Initialize Session &rarr;</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Smooth scaling effect instead of tilt
+        const card = document.getElementById('tiltCard');
+        card.addEventListener('mouseenter', () => {
+            card.style.transform = 'scale(1.02)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = 'scale(1)';
+        });
+    </script>
+</body>
+
+</html>

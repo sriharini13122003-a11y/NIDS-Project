@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            background: white;
+        }
+
+        .mermaid {
+            display: flex;
+            justify-content: center;
+        }
+    </style>
+</head>
+
+<body>
+    <h1 style="text-align: center;">RealTime NIDS - System Architecture</h1>
+    <div class="mermaid">
+        graph TD
+        %% Nodes
+        Traffic[Network Traffic]
+        User[User/Admin]
+
+        subgraph "Data Acquisition"
+        Sniffer[Packet Sniffer Script]
+        RawData[Raw Packets]
+        end
+
+        subgraph "Machine Learning Engine"
+        Preproc[Feature Extraction]
+        Model[[ML Classification Model]]
+        Encoder[Data Encoders]
+        end
+
+        subgraph "Backend (Django)"
+        DB[(SQLite Database)]
+        Views[Django Views]
+        end
+
+        subgraph "Frontend (Dashboard)"
+        Map[Global Threat Map]
+        Stream[Live Threat Stream]
+        Stats[Statistics & Gauges]
+        end
+
+        %% Flows
+        Traffic --> Sniffer
+        Sniffer -->|Captures| RawData
+        RawData --> Preproc
+        Encoder -.->|Transform| Preproc
+        Preproc -->|Features| Model
+        Model -->|Prediction: Benign/Attack| DB
+
+        User -->|View Dashboard| Views
+        Views -->|Query Updates| DB
+        DB -->|Attack Logs| Views
+
+        Views -->|Render| Map
+        Views -->|Render| Stream
+        Views -->|Render| Stats
+
+        %% Styling
+        style Traffic fill:#eceff1,stroke:#455a64
+        style Sniffer fill:#e1f5fe,stroke:#0277bd
+        style Model fill:#f3e5f5,stroke:#7b1fa2
+        style DB fill:#e8f5e9,stroke:#2e7d32
+        style Map fill:#fff3e0,stroke:#ef6c00
+    </div>
+</body>
+
+</html>
